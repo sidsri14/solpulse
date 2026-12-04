@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolPulse — Solana Narrative &amp; Sector Rotation Tracker</title>
+  <style>
+    :root {
+      --bg: #080d14;
+      --card: #111824;
+      --border: #223047;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #3fb950;
+      --red: #f85149;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .container { max-width: 1020px; margin: 0 auto; padding: 28px 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 1.7rem; }
+    .pill { font-size: 0.78rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: #162030; color: var(--accent); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .stat { background: #0c121c; border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .stat .k { font-size: 0.78rem; color: var(--muted); }
+    .stat .v { font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
+    button { cursor: pointer; background: var(--accent); color: #06101a; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .pos { color: var(--green); font-weight: 700; }
+    .neg { color: var(--red); font-weight: 700; }
+    pre { background: #0c121c; border: 1px solid var(--border); border-radius: 8px; padding: 14px; white-space: pre-wrap; font-size: 0.88rem; }
+    footer { text-align: center; color: var(--muted); font-size: 0.82rem; margin-top: 24px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>SolPulse</h1>
+        <div style="color:var(--muted); font-size:0.92rem;">Solana Narrative &amp; Sector Rotation Tracker + Automated Market Brief</div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span class="pill" id="pulsePill">Loading Solana RPC...</span>
+        <button onclick="loadDashboard()">Refresh Live Data</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <h2 style="margin:0;">Auto-Written Weekly Brief</h2>
+        <button onclick="copyBrief()">Copy Markdown Brief</button>
+      </div>
+      <pre id="briefBox">Fetching live CoinGecko categories, Solana ecosystem markets, and Solana Mainnet RPC...</pre>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">Sector Rotation (24h Momentum &amp; Volume Turnover)</h2>
+      <table>
+        <thead>
+          <tr><th>Sector</th><th>Market Cap</th><th>24h Vol</th><th>Turnover</th><th>24h Change</th></tr>
+        </thead>
+        <tbody id="sectorRows"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">Top 7-Day Solana Ecosystem Movers</h2>
+      <table>
+        <thead>
+          <tr><th>Token</th><th>Price (USD)</th><th>24h Vol</th><th>7d Change</th></tr>
+        </thead>
+        <tbody id="moverRows"></tbody>
+      </table>
+    </div>
+
+    <footer>
+      Data provided by <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a> &amp; Solana Mainnet JSON-RPC.
+      Open-source MIT &mdash; <a href="https://github.com/sidsri14/solpulse" target="_blank" rel="noopener">github.com/sidsri14/solpulse</a>.
+    </footer>
+  </div>
+
+  <script>
+    const TRACKED = new Set(["solana-ecosystem", "solana-meme-coins", "artificial-intelligence", "depin", "real-world-assets-rwa", "decentralized-finance-defi"]);
+    let latestBrief = "";
+
+    function copyBrief() {
+      if (!latestBrief) return;
+      navigator.clipboard.writeText(latestBrief);
+      alert("Copied Markdown brief to clipboard!");
+    }
+
+    async function loadDashboard() {
+      try {
+        const [catRes, mktRes, epRes] = await Promise.all([
+          fetch("https://api.coingecko.com/api/v3/coins/categories"),
+          fetch("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=40&page=1&price_change_percentage=24h,7d"),
+          fetch("https://solana-rpc.publicnode.com", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getEpochInfo" })
+          })
+        ]);
+        const cats = (await catRes.json()).filter(c => TRACKED.has(c.id))
+          .sort((a, b) => (b.market_cap_change_24h || 0) - (a.market_cap_change_24h || 0));
+        const mkts = (await mktRes.json()).filter(m => typeof m.price_change_percentage_7d_in_currency === "number")
+          .sort((a, b) => b.price_change_percentage_7d_in_currency - a.price_change_percentage_7d_in_currency);
+        const ep = (await epRes.json()).result || {};
+
+        document.getElementById("pulsePill").textContent = ep.absoluteSlot
+          ? `Solana Epoch ${ep.epoch} | Slot ${ep.absoluteSlot}`
+          : "Solana Mainnet RPC";
+
+        document.getElementById("sectorRows").innerHTML = cats.map(c => {
+          const chg = Number(c.market_cap_change_24h || 0);
+          const turn = c.market_cap ? ((c.volume_24h / c.market_cap) * 100).toFixed(2) : "0.00";
+          return `<tr>
+            <td><strong>${c.name}</strong></td>
+            <td>$${(c.market_cap / 1e9).toFixed(2)}B</td>
+            <td>$${(c.volume_24h / 1e9).toFixed(2)}B</td>
+            <td>${turn}%</td>
+            <td class="${chg >= 0 ? "pos" : "neg"}">${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%</td>
+          </tr>`;
+        }).join("");
+
+        const top = mkts.slice(0, 8);
+        document.getElementById("moverRows").innerHTML = top.map(m => {
+          const c7 = m.price_change_percentage_7d_in_currency;
+          return `<tr>
+            <td><strong>${m.name}</strong> (${m.symbol.toUpperCase()})</td>
+            <td>$${m.current_price}</td>
+            <td>$${Number(m.total_volume || 0).toLocaleString()}</td>
+            <td class="${c7 >= 0 ? "pos" : "neg"}">${c7 >= 0 ? "+" : ""}${c7.toFixed(2)}%</td>
+          </tr>`;
+        }).join("");
+
+        const lead = cats[0];
+        latestBrief = [
+          "# SolPulse Narrative Rotation Brief",
+          lead ? `- Fastest-Rotating Sector (24h): ${lead.name} (${lead.market_cap_change_24h >= 0 ? "+" : ""}${lead.market_cap_change_24h.toFixed(2)}% 24h, $${(lead.market_cap / 1e9).toFixed(2)}B mcap).` : "",
+          top[0] ? `- Top 7d Solana Ecosystem Movers: ${top.slice(0, 3).map(t => `${t.symbol.toUpperCase()} (${t.price_change_percentage_7d_in_currency >= 0 ? "+" : ""}${t.price_change_percentage_7d_in_currency.toFixed(2)}% at $${t.current_price})`).join(", ")}.` : "",
+          ep.absoluteSlot ? `- Solana Mainnet Pulse: Epoch ${ep.epoch}, Slot ${ep.absoluteSlot}.` : "",
+          "",
+          "Data provided by CoinGecko (https://www.coingecko.com/) & Solana Mainnet JSON-RPC."
+        ].filter(Boolean).join("\n");
+        document.getElementById("briefBox").textContent = latestBrief;
+      } catch (e) {
+        document.getElementById("briefBox").textContent = "Error loading live data: " + e.message;
+      }
+    }
+    loadDashboard();
+  </script>
+</body>
+</html>

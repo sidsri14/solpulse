@@ -1,0 +1,14 @@
+{
+  "name": "solpulse",
+  "version": "1.0.0",
+  "description": "Solana Narrative & Sector Rotation Tracker + Automated Market Brief Generator powered by CoinGecko API and Solana Mainnet RPC",
+  "type": "module",
+  "bin": {
+    "solpulse": "./src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "brief": "node src/cli.mjs brief"
+  },
+  "license": "MIT"
+}
