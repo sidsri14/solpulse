@@ -27,6 +27,25 @@ export async function fetchSolanaLeaders(apiKey = process.env.COINGECKO_API_KEY)
   return res.json();
 }
 
+export async function fetchTrendingSolanaPools(apiKey = process.env.COINGECKO_API_KEY) {
+  if (!apiKey) return [];
+  try {
+    const res = await fetch("https://pro-api.coingecko.com/api/v3/onchain/networks/solana/trending_pools", {
+      headers: { "x-cg-pro-api-key": apiKey },
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return (json.data || []).slice(0, 5).map((p) => ({
+      name: p.attributes?.name || p.id,
+      reserveUsd: Number(p.attributes?.reserve_in_usd || 0),
+      volume24hUsd: Number(p.attributes?.volume_usd?.h24 || 0),
+      change24hPct: Number(p.attributes?.price_change_percentage?.h24 || 0),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchSolanaNetworkPulse(rpcUrl = process.env.SOLANA_RPC_URL || DEFAULT_SOLANA_RPC) {
   const [epochRes, perfRes] = await Promise.all([
     fetch(rpcUrl, {
@@ -59,7 +78,7 @@ export async function fetchSolanaNetworkPulse(rpcUrl = process.env.SOLANA_RPC_UR
   };
 }
 
-export function computeNarrativeRotation(categories = [], leaders = [], networkPulse = null) {
+export function computeNarrativeRotation(categories = [], leaders = [], networkPulse = null, trendingPools = []) {
   const totalTrackedMcap = categories.reduce((sum, c) => sum + Number(c.market_cap || 0), 0);
 
   const sectors = categories
@@ -125,6 +144,12 @@ export function computeNarrativeRotation(categories = [], leaders = [], networkP
     networkPulse?.slot
       ? `- **Solana Mainnet Pulse**: Epoch ${networkPulse.epoch} (${networkPulse.epochProgressPct ?? "?"}% complete), Slot ${networkPulse.slot}, ~${networkPulse.avgTps ?? "?"} TPS.`
       : ``,
+    trendingPools?.length > 0
+      ? `- **Trending Solana DEX Pools**: ${trendingPools
+          .slice(0, 3)
+          .map((p) => `${p.name} ($${Math.round(p.reserveUsd).toLocaleString("en-US")} reserve, ${p.change24hPct >= 0 ? "+" : ""}${p.change24hPct.toFixed(1)}% 24h)`)
+          .join("; ")}.`
+      : ``,
     ``,
     `_Data provided by CoinGecko (https://www.coingecko.com/) & Solana Mainnet JSON-RPC._`,
   ].filter(Boolean);
@@ -134,6 +159,7 @@ export function computeNarrativeRotation(categories = [], leaders = [], networkP
     topGainers7d,
     topLaggards7d,
     networkPulse,
+    trendingPools,
     briefMarkdown: lines.join("\n"),
     attribution: "Data provided by CoinGecko (https://www.coingecko.com/)",
   };

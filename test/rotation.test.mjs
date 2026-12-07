@@ -39,3 +39,11 @@ test("briefMarkdown includes leading sector, network pulse, and CoinGecko attrib
   assert.ok(res.briefMarkdown.includes("Epoch 710"));
   assert.ok(res.briefMarkdown.includes("CoinGecko"));
 });
+
+test("briefMarkdown includes trending Solana DEX pools when provided", () => {
+  const res = computeNarrativeRotation(sampleCategories, sampleLeaders, null, [
+    { name: "JUP / SOL", reserveUsd: 1450000, volume24hUsd: 1800000, change24hPct: 12.5 },
+  ]);
+  assert.ok(res.briefMarkdown.includes("Trending Solana DEX Pools"));
+  assert.ok(res.briefMarkdown.includes("JUP / SOL"));
+});

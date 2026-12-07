@@ -3,6 +3,7 @@ import {
   fetchSectorCategories,
   fetchSolanaLeaders,
   fetchSolanaNetworkPulse,
+  fetchTrendingSolanaPools,
   computeNarrativeRotation,
 } from "./core.mjs";
 
@@ -10,13 +11,14 @@ async function main() {
   const args = process.argv.slice(2);
   const asJson = args.includes("--json");
 
-  const [categories, leaders, networkPulse] = await Promise.all([
+  const [categories, leaders, networkPulse, trendingPools] = await Promise.all([
     fetchSectorCategories(),
     fetchSolanaLeaders(),
     fetchSolanaNetworkPulse(),
+    fetchTrendingSolanaPools(),
   ]);
 
-  const report = computeNarrativeRotation(categories, leaders, networkPulse);
+  const report = computeNarrativeRotation(categories, leaders, networkPulse, trendingPools);
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
   } else {
